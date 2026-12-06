@@ -57,61 +57,26 @@ exports.registerUser = async (req, res) => {
         }
 
         const targetRole = wantsAdminRole ? 'admin' : 'user';
-        let user = await User.findOne({ email: normalizedEmail });
-
-        if (user) {
-            if (!user.isVerified) {
-                if (user.role !== targetRole) {
-                    user.role = targetRole;
-                    await user.save();
-                }
-
-                const otp = generateOtp();
-
-                await Otp.create({
-                    email: normalizedEmail,
-                    otp,
-                    action: 'account_verification'
-                });
-
-        const emailSent = await sendOtpEmailSafely(normalizedEmail, otp, 'account_verification');
-        if (!emailSent) {
-            user.isVerified = true;
-            await user.save();
-        }
-        return res.json({
-            message: emailSent
-                ? 'OTP resent for verification'
-                : 'OTP generated, but email delivery failed. Account activated so you can continue.',
-            emailSent,
-            verified: !emailSent
-        });
-            }
-
+        const existingUser = await User.findOne({ email: normalizedEmail });
+        if (existingUser) {
             return res.status(400).json({ message: 'User already exists' });
         }
 
-        user = await User.create({ name, email: normalizedEmail, password, role: targetRole });
-
-        const otp = generateOtp();
-
-        await Otp.create({
+        const user = await User.create({
+            name,
             email: normalizedEmail,
-            otp,
-            action: 'account_verification'
+            password,
+            role: targetRole,
+            isVerified: true
         });
 
-        const emailSent = await sendOtpEmailSafely(normalizedEmail, otp, 'account_verification');
-        if (!emailSent) {
-            user.isVerified = true;
-            await user.save();
-        }
         res.status(201).json({
-            message: emailSent
-                ? 'User registered, please verify OTP'
-                : 'User registered, but OTP email delivery failed. Account activated so you can continue.',
-            emailSent,
-            verified: !emailSent
+            message: 'Registration successful',
+            _id: user._id,
+            name: user.name,
+            email: user.email,
+            role: user.role,
+            token: generateToken(user._id, user.role)
         });
     } catch (err) {
         if (err?.code === 11000) {
@@ -150,32 +115,6 @@ exports.loginUser=async(req,res)=>{
         if(!isMatch){
             return res.status(400).json({message:'Invalid credentials'});
         }
-        if(!user.isVerified && user.role!=='admin'){
-            const otp=generateOtp();
-            await Otp.deleteMany({email: normalizedEmail,action:'account_verification'}); // delete old OTPs
-            await Otp.create({email: normalizedEmail,otp,action:'account_verification'});
-            const emailSent = await sendOtpEmailSafely(normalizedEmail, otp, 'account_verification');
-            if (!emailSent) {
-                user.isVerified = true;
-                await user.save();
-            }
-            if (!emailSent) {
-                return res.json({
-                    message: 'Login successful (account auto-activated because verification email could not be sent)',
-                    _id:user._id,
-                    name:user.name,
-                    email:user.email,
-                    role:user.role,
-                    token:generateToken(user._id,user.role),
-                    emailSent,
-                    verified: true
-                });
-            }
-            return res.status(400).json({
-                message:'Please verify your email before logging in',
-                emailSent
-            });
-        }
         res.json({
             message:'Login successful',
             _id:user._id,
@@ -193,65 +132,6 @@ exports.loginUser=async(req,res)=>{
         }
         console.error(err);
         res.status(500).json({message: err?.message || 'Server error'});
-    }
-};
-
-// Verify OTP
-
-exports.verifyOtp = async (req, res) => {
-    try {
-        const { email, otp } = req.body;
-        const normalizedEmail = normalizeEmail(email);
-
-        // ✅ 1. Validate input
-        if (!email || !otp) {
-            return res.status(400).json({ message: 'Email and OTP are required' });
-        }
-
-        // ✅ 2. Get latest OTP
-        const otpRecord = await Otp.findOne({
-            email: normalizedEmail,
-            action: 'account_verification'
-        }).sort({ createdAt: -1 });
-
-        // ❌ No OTP found
-        if (!otpRecord) {
-            return res.status(400).json({ message: 'OTP not found or expired' });
-        }
-
-        // ❌ OTP mismatch
-        if (otpRecord.otp.trim() !== otp.toString().trim()) {
-            return res.status(400).json({ message: 'Invalid OTP' });
-        }
-
-        // ✅ 3. Mark user verified
-        await User.findOneAndUpdate(
-            { email: normalizedEmail },
-            { isVerified: true }
-        );
-
-        // ✅ 4. Delete all OTPs for security
-        await Otp.deleteMany({
-            email: normalizedEmail,
-            action: 'account_verification'
-        });
-
-        // ✅ 5. Get updated user
-        const user = await User.findOne({ email: normalizedEmail });
-
-        // ✅ 6. Send response with token
-        res.json({
-            message: 'Email verified successfully',
-            _id: user._id,
-            name: user.name,
-            email: user.email,
-            role: user.role,
-            token: generateToken(user._id, user.role)
-        });
-
-    } catch (err) {
-        console.error(err);
-        res.status(500).json({ message: 'Server error' });
     }
 };
 

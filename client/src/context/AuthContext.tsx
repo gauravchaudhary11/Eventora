@@ -19,8 +19,7 @@ interface AuthContextValue {
     email: string,
     password: string,
     options?: { asAdmin?: boolean; adminSecret?: string },
-  ) => Promise<{ message: string; emailSent?: boolean; verified?: boolean }>;
-  verifyOtp: (email: string, otp: string) => Promise<void>;
+  ) => Promise<void>;
   forgotPassword: (email: string) => Promise<{ message: string }>;
   resetPassword: (email: string, otp: string, password: string) => Promise<{ message: string }>;
   logout: () => void;
@@ -89,17 +88,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     password: string,
     options?: { asAdmin?: boolean; adminSecret?: string },
   ) => {
-    return await authApi.register({
+    const res = await authApi.register({
       name,
       email,
       password,
       role: options?.asAdmin ? "admin" : "user",
       adminSecret: options?.adminSecret,
     });
-  };
-
-  const verifyOtp = async (email: string, otp: string) => {
-    const res = await authApi.verifyOtp({ email, otp });
     persist(res.token, toUser(res));
   };
 
@@ -127,7 +122,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         loading,
         login,
         register,
-        verifyOtp,
         forgotPassword,
         resetPassword,
         logout,

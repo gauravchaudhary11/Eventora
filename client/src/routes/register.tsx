@@ -34,16 +34,13 @@ const FIELDS = [
 ];
 
 function RegisterPage() {
-  const { register, verifyOtp } = useAuth();
+  const { register } = useAuth();
   const navigate = useNavigate();
   const [form, setForm] = useState({ name: "", email: "", password: "" });
-  const [otp, setOtp] = useState("");
-  const [pendingEmail, setPendingEmail] = useState("");
   const [adminSecret, setAdminSecret] = useState("");
   const [asAdmin, setAsAdmin] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(false);
-  const [verifying, setVerifying] = useState(false);
   const [showPwd, setShowPwd] = useState(false);
 
   const validate = () => {
@@ -61,39 +58,16 @@ function RegisterPage() {
     if (!validate()) return;
     setLoading(true);
     try {
-      const res = await register(form.name.trim(), form.email, form.password, {
+      await register(form.name.trim(), form.email, form.password, {
         asAdmin,
         adminSecret: asAdmin ? adminSecret.trim() : undefined,
       });
-      if (res?.emailSent !== false) {
-        setPendingEmail(form.email);
-      } else {
-        setPendingEmail("");
-      }
-      toast.success(res?.message || "Account created. Check your email for the OTP.");
+      toast.success("Account created successfully!");
+      navigate({ to: "/" });
     } catch (err: unknown) {
       toast.error(getErrorMessage(err, "Registration failed"));
     } finally {
       setLoading(false);
-    }
-  };
-
-  const onVerifyOtp = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!pendingEmail || otp.trim().length < 6) {
-      toast.error("Enter the 6-digit OTP sent to your email");
-      return;
-    }
-
-    setVerifying(true);
-    try {
-      await verifyOtp(pendingEmail, otp.trim());
-      toast.success("Account verified!");
-      navigate({ to: "/" });
-    } catch (err: unknown) {
-      toast.error(getErrorMessage(err, "OTP verification failed"));
-    } finally {
-      setVerifying(false);
     }
   };
 
@@ -211,31 +185,6 @@ function RegisterPage() {
               </p>
             </form>
 
-            {pendingEmail && (
-              <form
-                onSubmit={onVerifyOtp}
-                className="mt-6 rounded-2xl border border-border bg-background/70 p-4"
-              >
-                <p className="text-sm font-medium">Verify your email</p>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  Enter the OTP sent to {pendingEmail} to activate your account.
-                </p>
-                <input
-                  type="text"
-                  value={otp}
-                  onChange={(e) => setOtp(e.target.value)}
-                  placeholder="6-digit OTP"
-                  className="mt-3 w-full rounded-2xl border border-input bg-background px-4 py-3 text-sm outline-none transition focus:border-accent focus:ring-4 focus:ring-accent/15"
-                />
-                <button
-                  type="submit"
-                  disabled={verifying}
-                  className="mt-3 w-full rounded-2xl bg-accent py-3 text-sm font-semibold text-accent-foreground hover:opacity-90 disabled:opacity-50"
-                >
-                  {verifying ? "Verifying…" : "Verify OTP"}
-                </button>
-              </form>
-            )}
           </div>
         </div>
       </div>

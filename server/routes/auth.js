@@ -1,11 +1,10 @@
 const express=require('express');
 const router=express.Router();
-const {registerUser,loginUser,verifyOtp,forgotPassword,resetPassword}=require('../controllers/authController');
+const {registerUser,loginUser,forgotPassword,resetPassword}=require('../controllers/authController');
 
 // Register route
 router.post('/register',registerUser);
 router.post('/login',loginUser);
-router.post('/verify-otp',verifyOtp);
 router.post('/forgot-password',forgotPassword);
 router.post('/reset-password',resetPassword);
 

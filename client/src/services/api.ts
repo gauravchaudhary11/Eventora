@@ -64,11 +64,9 @@ export interface RegisterData {
 }
 
 export const authApi = {
-  register: (data: RegisterData) => api.post("/auth/register", data).then((r) => r.data),
+  register: (data: RegisterData) => api.post<AuthSession>("/auth/register", data).then((r) => r.data),
   login: (data: { email: string; password: string }) =>
     api.post<AuthSession>("/auth/login", data).then((r) => r.data),
-  verifyOtp: (data: { email: string; otp: string }) =>
-    api.post<AuthSession>("/auth/verify-otp", data).then((r) => r.data),
   forgotPassword: (data: { email: string }) =>
     api.post("/auth/forgot-password", data).then((r) => r.data),
   resetPassword: (data: { email: string; otp: string; password: string }) =>
